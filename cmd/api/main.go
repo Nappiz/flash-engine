@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"os"
 
+	"time"
+
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
@@ -32,6 +35,15 @@ func main() {
 	r.Use(gin.Logger())
 	r.Use(gin.Recovery())
 
+	r.Use(cors.New(cors.Config{
+		AllowOrigins:     []string{"http://localhost:3000"},
+		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
+		ExposeHeaders:    []string{"Content-Length"},
+		AllowCredentials: true,
+		MaxAge:           12 * time.Hour,
+	}))
+
 	r.GET("/ping", func(c *gin.Context) {
 		err := repository.GetDB().Ping()
 
@@ -48,12 +60,17 @@ func main() {
 
 	r.POST("/register", handlers.Register)
 	r.POST("/login", handlers.Login)
-	r.POST("/sync", handlers.SyncStock)
+	r.GET("/products", handlers.GetAllProducts)
+	r.GET("/products/:id", handlers.GetProductById)
+	r.GET("/logs", handlers.GetLogs)
 
 	protected := r.Group("/")
-	protected.Use(middleware.AuthMiddleware()) // Pasang Satpam
+	protected.Use(middleware.AuthMiddleware())
 	{
 		protected.POST("/purchase", handlers.PurchaseProduct)
+		r.POST("/sync", handlers.SyncStock)
+		protected.POST("/products", handlers.CreateProduct)
+		protected.PATCH("/products/:id", handlers.UpdateProductStock)
 	}
 
 	port := os.Getenv("PORT")
