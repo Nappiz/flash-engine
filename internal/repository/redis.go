@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"crypto/tls" // 👈 JANGAN LUPA INI!
 	"log"
 	"os"
 
@@ -14,23 +15,30 @@ func InitRedis() {
 	addr := os.Getenv("REDIS_ADDR")
 	password := os.Getenv("REDIS_PASSWORD")
 
-	if addr == "" {
-		addr = "localhost:6379"
-		password = ""
-	}
-
-	RDB = redis.NewClient(&redis.Options{
+	redisOptions := &redis.Options{
 		Addr:     addr,
 		Password: password,
 		DB:       0,
-	})
+	}
+
+	if addr != "" && addr != "localhost:6379" {
+		redisOptions.TLSConfig = &tls.Config{
+			MinVersion: tls.VersionTLS12,
+		}
+	} else {
+		if addr == "" {
+			redisOptions.Addr = "localhost:6379"
+		}
+	}
+
+	RDB = redis.NewClient(redisOptions)
 
 	_, err := RDB.Ping(context.Background()).Result()
 	if err != nil {
 		log.Fatal("Gagal konek ke Redis: ", err)
 	}
 
-	log.Println("⚡ Redis Connected (Mode: " + addr + ")")
+	log.Println("⚡ Redis Connected Successfully!")
 }
 
 func GetRedis() *redis.Client {
