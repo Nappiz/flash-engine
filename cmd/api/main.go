@@ -1,0 +1,66 @@
+package main
+
+import (
+	"log"
+	"net/http"
+	"os"
+
+	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
+
+	"github.com/Nappiz/flash-engine/internal/handlers"
+	"github.com/Nappiz/flash-engine/internal/middleware"
+	"github.com/Nappiz/flash-engine/internal/repository"
+)
+
+func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Println("Warning: Tidak menemukan file .env, menggunakan environment system")
+	}
+
+	dbSource := os.Getenv("DB_SOURCE")
+	if dbSource == "" {
+		log.Fatal("DB_SOURCE tidak ditemukan di .env!")
+	}
+	repository.InitDB(dbSource)
+	repository.InitRedis()
+
+	ginMode := os.Getenv("GIN_MODE")
+	gin.SetMode(ginMode)
+
+	r := gin.New()
+	r.Use(gin.Logger())
+	r.Use(gin.Recovery())
+
+	r.GET("/ping", func(c *gin.Context) {
+		err := repository.GetDB().Ping()
+
+		status := "Database Connected"
+		if err != nil {
+			status = "Database Error: " + err.Error()
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"message": "pong",
+			"status":  status,
+		})
+	})
+
+	r.POST("/register", handlers.Register)
+	r.POST("/login", handlers.Login)
+	r.POST("/sync", handlers.SyncStock)
+
+	protected := r.Group("/")
+	protected.Use(middleware.AuthMiddleware()) // Pasang Satpam
+	{
+		protected.POST("/purchase", handlers.PurchaseProduct)
+	}
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8000"
+	}
+
+	log.Println("Server running on port " + port)
+	r.Run(":" + port)
+}
