@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"log"
+	"os"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -10,9 +11,17 @@ import (
 var RDB *redis.Client
 
 func InitRedis() {
+	addr := os.Getenv("REDIS_ADDR")
+	password := os.Getenv("REDIS_PASSWORD")
+
+	if addr == "" {
+		addr = "localhost:6379"
+		password = ""
+	}
+
 	RDB = redis.NewClient(&redis.Options{
-		Addr:     "localhost:6379",
-		Password: "",
+		Addr:     addr,
+		Password: password,
 		DB:       0,
 	})
 
@@ -21,7 +30,7 @@ func InitRedis() {
 		log.Fatal("Gagal konek ke Redis: ", err)
 	}
 
-	log.Println("⚡ Redis Connected (Siap Ngebut)!")
+	log.Println("⚡ Redis Connected (Mode: " + addr + ")")
 }
 
 func GetRedis() *redis.Client {
